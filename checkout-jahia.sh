@@ -1,1 +1,0 @@
-mvn -Pcheckout,scm install
