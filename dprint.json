@@ -1,0 +1,22 @@
+{
+  "lineWidth": 100,
+  "oxc": {
+    "quoteProperties": "consistent"
+  },
+  "exec": {
+    "cwd": "${originConfigDir}",
+    "commands": [
+      {
+        "command": "palantir-java-format --palantir -",
+        "exts": ["java"],
+        "stdin": true
+      }
+    ]
+  },
+  "plugins": [
+    "npm:@dprint/oxc@0.53.0",
+    "npm:dprint-plugin-malva@0.16.1",
+    "npm:dprint-plugin-graphql@0.2.3",
+    "npm:@dprint/exec@0.9.0/plugin.json@d4f708dc00798b51013ca4e7c26a86656bfb31e7255cdcde28a487f86813e34d"
+  ]
+}
