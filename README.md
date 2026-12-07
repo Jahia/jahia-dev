@@ -49,14 +49,16 @@ Check the files that a change adds:
 
 ```bash
 git merge-base origin/main HEAD > /dev/null &&
-  git diff --name-only --diff-filter=A -z origin/main...HEAD | xargs -0 -r dprint check --allow-no-files
+  git diff --relative --name-only --diff-filter=A -z origin/main...HEAD |
+  xargs -0 -r dprint check --allow-no-files
 ```
 
-- `git merge-base` stops the check if `origin/main` is missing, or if the local history has no commit that is in both `origin/main` and `HEAD`. When the history has no such commit, `git merge-base` exits with status 1 and prints no message. A shallow clone has no such commit, so in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`.
+- `git merge-base` stops the check if `origin/main` is missing, or if the local history has no commit that is in both `origin/main` and `HEAD`. In the second case, `git merge-base` exits with status 1 and prints no message. A shallow clone can lack `origin/main` or that commit, so in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`.
 - Without `git merge-base`, a failed `git diff` passes the check, because a pipeline exits with the status of its last command.
+- `--relative` gives the paths from the current folder, as dprint reads them. Without it, a project below the root of its git repository passes the check with no file checked.
 - `xargs -r` runs nothing when the change adds no file. Without `-r`, GNU `xargs` on Linux runs `dprint check` once with no file, and dprint then checks the whole project. The `xargs` of macOS runs nothing on an empty list, with or without `-r`.
 - `-z` and `-0` give dprint a file name with a space or a non-ASCII character unchanged.
-- For a change based on another branch than `main`, replace each `origin/main` with that branch.
+- For a change based on a branch other than `main`, replace each `origin/main` with `origin/<branch>`.
 
 ## Linting with oxlint
 
@@ -75,16 +77,20 @@ function digest(text: string) {
   return createHash('sha256').update(text).digest('hex');
 }
 
+async function download() {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
+
 async function load() {
   const cached = await readFile(cache, 'utf8').catch((error) => {
     if (error.code !== 'ENOENT') throw error;
   });
   if (typeof cached === 'string' && digest(cached) === sha256) return JSON.parse(cached);
-  const response = await fetch(url).catch((error) => {
+  const text = await download().catch((error) => {
     throw new Error(`${url}: ${error.cause?.code ?? error.message}`, {cause: error});
   });
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  const text = await response.text();
   if (digest(text) !== sha256) throw new Error(`${url}: sha256 is ${digest(text)}, not ${sha256}`);
   await mkdir(dir, {recursive: true});
   await writeFile(cache, text);
@@ -102,9 +108,9 @@ export default {
 ```
 
 - `<sha256>` is the sha256 of the shared file at that tag. With another value, the script stops and prints the sha256 of the file that it downloaded.
-- The script uses the cached file only if its sha256 is correct, and downloads the file again otherwise.
-- oxlint 1.96.0 applies the plugins and the rules of a file that `extends` names, but not its `env` and its `globals`. The script therefore copies `env` and `globals` from the shared file.
-- A project that runs `tsc` with no `@types/node` adds `oxlint.config.ts` to the `exclude` of its `tsconfig.json`, because the script imports `node:` modules.
+- The script reads the cached file if its sha256 is correct. It downloads the file again if the cached file is missing or has another sha256, and it stops on any other read error.
+- oxlint 1.96.0 applies the plugins, the categories and the rules of a file that `extends` names, but not its `env` and its `globals`. The script therefore copies `env` and `globals` from the shared file.
+- A project that runs `tsc` adds `oxlint.config.ts` to the `exclude` of its `tsconfig.json`, because the script runs in Node.js and not in the browser.
 
 A project adds its own rules and plugins next to `extends`. It adds its own globals to the shared ones, as in `globals: {...shared.globals, myGlobal: 'readonly'}`, and does the same for `env`.
 
