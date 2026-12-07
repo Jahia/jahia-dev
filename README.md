@@ -8,12 +8,13 @@ A project uses these files by URL, at a tag of this repository. A tag never move
 
 ## Installing the tools with mise
 
-[mise](https://mise.jdx.dev/) installs dprint, oxlint and the native palantir-java-format at the versions that the project pins, on each machine and in the CI. Add them to the `mise.toml` at the root of the project, then run `mise install`:
+[mise](https://mise.jdx.dev/) installs Node.js, dprint, oxlint and the native palantir-java-format at the versions that the project pins, on each machine and in the CI. Add them to the `mise.toml` at the root of the project, then run `mise install`:
 
 ```toml
 [tools]
+node = "24"
 dprint = "0.66"
-oxlint = "1"
+"npm:oxlint" = "1"
 
 [tools."http:palantir-java-format"]
 version = "2.103.0"
@@ -26,7 +27,7 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 ```
 
 - A project with no Java leaves out `palantir-java-format`. Palantir publishes no native binary for macOS on Intel or for Windows.
-- oxlint runs `oxlint.config.ts` with Node.js, so the project also pins `node`, at 24 or later.
+- `npm:oxlint` installs the npm package of oxlint, which runs `oxlint.config.ts` with Node.js 24 or later. With `oxlint = "1"`, mise installs a standalone binary, which has no JavaScript runtime and stops on `oxlint.config.ts`.
 - In GitHub Actions, [`jdx/mise-action`](https://github.com/jdx/mise-action) installs the same tools from the same file.
 
 ## Formatting with dprint
@@ -47,42 +48,65 @@ Add a `dprint.json` at the root of the project:
 Check the files that a change adds:
 
 ```bash
-git diff --name-only --diff-filter=A origin/main...HEAD | xargs dprint check --allow-no-files
+git merge-base origin/main HEAD > /dev/null &&
+  git diff --name-only --diff-filter=A -z origin/main...HEAD | xargs -0 -r dprint check --allow-no-files
 ```
+
+- `git merge-base` stops the check if `origin/main` is missing, or if the local history has no commit that is in both `origin/main` and `HEAD`. When the history has no such commit, `git merge-base` exits with status 1 and prints no message. A shallow clone has no such commit, so in GitHub Actions, set `fetch-depth: 0` on `actions/checkout`.
+- Without `git merge-base`, a failed `git diff` passes the check, because a pipeline exits with the status of its last command.
+- `xargs -r` runs nothing when the change adds no file. Without `-r`, GNU `xargs` on Linux runs `dprint check` once with no file, and dprint then checks the whole project. The `xargs` of macOS runs nothing on an empty list, with or without `-r`.
+- `-z` and `-0` give dprint a file name with a space or a non-ASCII character unchanged.
+- For a change based on another branch than `main`, replace each `origin/main` with that branch.
 
 ## Linting with oxlint
 
-[`oxlintrc.json`](oxlintrc.json) holds the shared lint rules. The `extends` of an oxlint JSON configuration takes no URL, so a project loads the shared file from an `oxlint.config.ts` at its root. oxlint runs a TypeScript configuration through Node.js, and finds no `oxlint.config.mjs` unless `--config` names it. The script downloads the file once and keeps it in the temporary folder, so oxlint works offline after the first run:
+[`oxlintrc.json`](oxlintrc.json) holds the shared lint rules. The `extends` of an oxlint JSON configuration takes no URL, so a project loads the shared file from an `oxlint.config.ts` at its root. oxlint runs a TypeScript configuration through Node.js, and finds no `oxlint.config.mjs` unless `--config` names it. The script downloads the file once, checks its sha256, and keeps it in `node_modules/.cache/jahia-dev`, so oxlint works offline after the first run:
 
 ```ts
 import {createHash} from 'node:crypto';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 
 const url = 'https://raw.githubusercontent.com/Jahia/jahia-dev/<tag>/oxlintrc.json';
-const dir = join(tmpdir(), 'jahia-dev');
-const cache = join(dir, `${createHash('sha256').update(url).digest('hex')}.json`);
+const sha256 = '<sha256>';
+const dir = new URL('node_modules/.cache/jahia-dev/', import.meta.url);
+const cache = new URL(`${sha256}.json`, dir);
+
+function digest(text: string) {
+  return createHash('sha256').update(text).digest('hex');
+}
 
 async function load() {
-  try {
-    return JSON.parse(await readFile(cache, 'utf8'));
-  } catch {}
-  const response = await fetch(url);
+  const cached = await readFile(cache, 'utf8').catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (typeof cached === 'string' && digest(cached) === sha256) return JSON.parse(cached);
+  const response = await fetch(url).catch((error) => {
+    throw new Error(`${url}: ${error.cause?.code ?? error.message}`, {cause: error});
+  });
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   const text = await response.text();
+  if (digest(text) !== sha256) throw new Error(`${url}: sha256 is ${digest(text)}, not ${sha256}`);
   await mkdir(dir, {recursive: true});
   await writeFile(cache, text);
   return JSON.parse(text);
 }
 
+const shared = await load();
+
 export default {
-  extends: [await load()],
+  extends: [shared],
+  env: shared.env,
+  globals: shared.globals,
   rules: {},
 };
 ```
 
-A project adds its own rules, plugins and globals next to `extends`.
+- `<sha256>` is the sha256 of the shared file at that tag. With another value, the script stops and prints the sha256 of the file that it downloaded.
+- The script uses the cached file only if its sha256 is correct, and downloads the file again otherwise.
+- oxlint 1.96.0 applies the plugins and the rules of a file that `extends` names, but not its `env` and its `globals`. The script therefore copies `env` and `globals` from the shared file.
+- A project that runs `tsc` with no `@types/node` adds `oxlint.config.ts` to the `exclude` of its `tsconfig.json`, because the script imports `node:` modules.
+
+A project adds its own rules and plugins next to `extends`. It adds its own globals to the shared ones, as in `globals: {...shared.globals, myGlobal: 'readonly'}`, and does the same for `env`.
 
 ---
 
