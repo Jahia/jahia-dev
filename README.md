@@ -8,7 +8,7 @@ A project uses these files by URL, at a tag of this repository. A tag never move
 
 ## Installing the tools with mise
 
-[mise](https://mise.jdx.dev/) installs the tools at the versions that the project pins, on each machine and in the CI. Add them to the `mise.toml` at the root of the project, then run `mise install`:
+[mise](https://mise.jdx.dev/) installs the tools at the versions that the project pins, locally and in the CI. Add them to the `mise.toml` of the project, then run `mise install`:
 
 ```toml
 [tools]
@@ -26,9 +26,9 @@ linux-x64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pala
 macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/palantir-java-format-native/{{version}}/palantir-java-format-native-{{version}}-nativeImage-macos_aarch64.bin" }
 ```
 
-- A project with no Java leaves out `palantir-java-format`. Palantir publishes no native binary for macOS on Intel or for Windows.
+- A project with no Java leaves out `palantir-java-format`. Palantir has no native binary for Intel macOS or Windows.
 - oxlint comes from npm: its standalone binary cannot read `oxlint.config.ts`.
-- In GitHub Actions, [`jdx/mise-action`](https://github.com/jdx/mise-action) installs the same tools from the same file.
+- In GitHub Actions, [`jdx/mise-action`](https://github.com/jdx/mise-action) installs them from the same file.
 
 ## Formatting with dprint
 
@@ -43,7 +43,7 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 - `<sha256>` is the sha256 of the shared file at that tag. Without it, dprint silently skips the Java plugin and prints the expected one in a `Note:` line.
 - Java needs the native `palantir-java-format` from [mise](#installing-the-tools-with-mise).
 
-A project formats only the files that a change adds or modifies. With no file, `dprint check` checks the whole project.
+A project formats only the files that a change adds or modifies. With no file, `dprint check` checks the whole project. Sorting imports can reorder stylesheets, and so change which CSS rule wins.
 
 ## Linting with oxlint
 
@@ -86,4 +86,4 @@ export default {
 
 ---
 
-This repository was restarted from scratch in December 2026. You can browse the previous files at: [b44f468aa0](https://github.com/Jahia/jahia-dev/tree/b44f468aa04504b0e7315cc1a8ad1da70c170834)
+This repository was restarted in December 2026. The previous files are at [b44f468aa0](https://github.com/Jahia/jahia-dev/tree/b44f468aa04504b0e7315cc1a8ad1da70c170834)

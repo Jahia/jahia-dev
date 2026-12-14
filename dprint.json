@@ -1,17 +1,22 @@
 {
   "lineWidth": 100,
   "oxc": {
-    "quoteProperties": "consistent"
+    "quoteProperties": "consistent",
+    "sortImports": true
   },
   "ruff": {
     "lineLength": 120,
-    "targetVersion": "py313"
+    "targetVersion": "py313",
+    "fixLintErrors": {
+      "unsortedImports": true
+    }
   },
   "shfmt": {
     "useTabs": false,
     "indentWidth": 2
   },
   "tidy": {
+    "width": 120,
     "indent": 4,
     "associations": ["!**/*.svg"],
     "css.enabled": false,
