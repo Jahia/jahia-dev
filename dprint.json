@@ -3,6 +3,10 @@
   "oxc": {
     "quoteProperties": "consistent"
   },
+  "ruff": {
+    "lineLength": 120,
+    "targetVersion": "py313"
+  },
   "exec": {
     "cwd": "${originConfigDir}",
     "commands": [
@@ -15,6 +19,8 @@
   },
   "plugins": [
     "npm:@dprint/oxc@0.55.0",
+    "npm:@dprint/ruff@0.12.7",
+    "npm:@dprint/dockerfile@0.11.0",
     "npm:@dprint/exec@0.9.1/plugin.json@3d65dde97cc4ed73616d0d9c7c446cd2679e7064ff8c128b6a59cdb1a6d09863"
   ]
 }

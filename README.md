@@ -32,7 +32,7 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 
 ## Formatting with dprint
 
-[`dprint.json`](dprint.json) formats Java and the [Oxc languages](https://dprint.dev/plugins/oxc/). Add a `dprint.json` at the root of the project:
+[`dprint.json`](dprint.json) formats Python, Dockerfiles, Java and the [Oxc languages](https://dprint.dev/plugins/oxc/). Add a `dprint.json` at the root of the project:
 
 ```json
 {
@@ -41,7 +41,7 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 ```
 
 - `<sha256>` is the sha256 of the shared file at that tag. Without it, dprint silently skips the Java plugin and prints the expected one in a `Note:` line.
-- Java needs the native `palantir-java-format` on the `PATH`, as [mise](#installing-the-tools-with-mise) installs it.
+- Java needs the native `palantir-java-format` from [mise](#installing-the-tools-with-mise).
 
 A project formats only the files that a change adds or modifies. With no file, `dprint check` checks the whole project.
 
