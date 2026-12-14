@@ -32,7 +32,7 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 
 ## Formatting with dprint
 
-[`dprint.json`](dprint.json) formats JavaScript, TypeScript, CSS, SCSS, GraphQL and Java. Add a `dprint.json` at the root of the project:
+[`dprint.json`](dprint.json) formats Java and the [Oxc languages](https://dprint.dev/plugins/oxc/). Add a `dprint.json` at the root of the project:
 
 ```json
 {
@@ -40,7 +40,7 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 }
 ```
 
-- `<sha256>` is the sha256 of the shared file at that tag. Without it, dprint silently skips the Java plugin. dprint prints the expected sha256 in a `Note:` line.
+- `<sha256>` is the sha256 of the shared file at that tag. Without it, dprint silently skips the Java plugin and prints the expected one in a `Note:` line.
 - Java needs the native `palantir-java-format` on the `PATH`, as [mise](#installing-the-tools-with-mise) installs it.
 
 A project formats only the files that a change adds or modifies. With no file, `dprint check` checks the whole project.
@@ -50,22 +50,22 @@ A project formats only the files that a change adds or modifies. With no file, `
 [`oxlintrc.json`](oxlintrc.json) holds the shared lint rules. oxlint cannot `extends` a URL, so a project loads it from an `oxlint.config.ts` at its root, which caches it and works offline after the first run:
 
 ```ts
-import {createHash} from 'node:crypto';
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
-const url = 'https://raw.githubusercontent.com/Jahia/jahia-dev/<tag>/oxlintrc.json';
-const sha256 = '<sha256>';
+const url = "https://raw.githubusercontent.com/Jahia/jahia-dev/<tag>/oxlintrc.json";
+const sha256 = "<sha256>";
 const cache = new URL(`node_modules/.cache/jahia-dev/${sha256}.json`, import.meta.url);
-const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
 async function load() {
-  const cached = await readFile(cache, 'utf8').catch(() => '');
+  const cached = await readFile(cache, "utf8").catch(() => "");
   if (digest(cached) === sha256) return JSON.parse(cached);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   const text = await response.text();
   if (digest(text) !== sha256) throw new Error(`${url}: sha256 is ${digest(text)}`);
-  await mkdir(new URL('.', cache), {recursive: true});
+  await mkdir(new URL(".", cache), { recursive: true });
   await writeFile(cache, text);
   return JSON.parse(text);
 }
@@ -80,8 +80,8 @@ export default {
 };
 ```
 
-- `<sha256>` is the sha256 of the shared file at that tag. On a mismatch, the script prints the real one.
-- oxlint ignores the `env` and `globals` of an extended file, so the script copies them. A project adds its own as in `globals: {...shared.globals, myGlobal: 'readonly'}`.
+- `<sha256>` is the sha256 of the shared file at that tag. On a mismatch, the script prints it.
+- oxlint ignores the `env` and `globals` of an extended file, so the script copies them. A project adds its own as in `globals: {...shared.globals, myGlobal: "readonly"}`.
 - A project that runs `tsc` adds `oxlint.config.ts` to `exclude` in its `tsconfig.json`.
 
 ---
