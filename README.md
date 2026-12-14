@@ -32,7 +32,7 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 
 ## Formatting with dprint
 
-[`dprint.json`](dprint.json) formats Python, Dockerfiles, Java and the [Oxc languages](https://dprint.dev/plugins/oxc/). Add a `dprint.json` at the root of the project:
+[`dprint.json`](dprint.json) formats Python, shell, XML, SQL, Dockerfiles, Java and the [Oxc languages](https://dprint.dev/plugins/oxc/). Add a `dprint.json` at the root of the project:
 
 ```json
 {
@@ -47,7 +47,7 @@ A project formats only the files that a change adds or modifies. With no file, `
 
 ## Linting with oxlint
 
-[`oxlintrc.json`](oxlintrc.json) holds the shared lint rules. oxlint cannot `extends` a URL, so a project loads it from an `oxlint.config.ts` at its root, which caches it and works offline after the first run:
+[`oxlintrc.json`](oxlintrc.json) holds the shared lint rules. oxlint cannot `extends` a URL, so a project loads it from an `oxlint.config.ts` at its root, which caches it for offline use:
 
 ```ts
 import { createHash } from "node:crypto";
