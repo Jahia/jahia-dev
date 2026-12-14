@@ -8,12 +8,13 @@ A project uses these files by URL, at a tag of this repository. A tag never move
 
 ## Installing the tools with mise
 
-[mise](https://mise.jdx.dev/) installs dprint, oxlint and the native palantir-java-format at the versions that the project pins, on each machine and in the CI. Add them to the `mise.toml` at the root of the project, then run `mise install`:
+[mise](https://mise.jdx.dev/) installs the tools at the versions that the project pins, on each machine and in the CI. Add them to the `mise.toml` at the root of the project, then run `mise install`:
 
 ```toml
 [tools]
-dprint = "0.66"
-oxlint = "1"
+node = "24"
+dprint = "0.67"
+"npm:oxlint" = "1"
 
 [tools."http:palantir-java-format"]
 version = "2.103.0"
@@ -26,14 +27,12 @@ macos-arm64 = { url = "https://repo1.maven.org/maven2/com/palantir/javaformat/pa
 ```
 
 - A project with no Java leaves out `palantir-java-format`. Palantir publishes no native binary for macOS on Intel or for Windows.
-- oxlint runs `oxlint.config.ts` with Node.js, so the project also pins `node`, at 24 or later.
+- oxlint comes from npm: its standalone binary cannot read `oxlint.config.ts`.
 - In GitHub Actions, [`jdx/mise-action`](https://github.com/jdx/mise-action) installs the same tools from the same file.
 
 ## Formatting with dprint
 
-[`dprint.json`](dprint.json) formats JavaScript, TypeScript, CSS, SCSS, GraphQL and Java. A project formats the files that a change adds, and leaves its existing files as they are.
-
-Add a `dprint.json` at the root of the project:
+[`dprint.json`](dprint.json) formats JavaScript, TypeScript, CSS, SCSS, GraphQL and Java. Add a `dprint.json` at the root of the project:
 
 ```json
 {
@@ -41,48 +40,49 @@ Add a `dprint.json` at the root of the project:
 }
 ```
 
-- `<sha256>` is the sha256 of the shared file at that tag. Without it, dprint ignores the plugin that formats Java, and reports nothing. dprint prints the expected sha256 in a `Note:` line.
-- Java needs the native [palantir-java-format](https://repo1.maven.org/maven2/com/palantir/javaformat/palantir-java-format-native/) on the `PATH`, under the name `palantir-java-format`, as [mise](#installing-the-tools-with-mise) installs it.
+- `<sha256>` is the sha256 of the shared file at that tag. Without it, dprint silently skips the Java plugin. dprint prints the expected sha256 in a `Note:` line.
+- Java needs the native `palantir-java-format` on the `PATH`, as [mise](#installing-the-tools-with-mise) installs it.
 
-Check the files that a change adds:
-
-```bash
-git diff --name-only --diff-filter=A origin/main...HEAD | xargs dprint check --allow-no-files
-```
+A project formats only the files that a change adds or modifies. With no file, `dprint check` checks the whole project.
 
 ## Linting with oxlint
 
-[`oxlintrc.json`](oxlintrc.json) holds the shared lint rules. The `extends` of an oxlint JSON configuration takes no URL, so a project loads the shared file from an `oxlint.config.ts` at its root. oxlint runs a TypeScript configuration through Node.js, and finds no `oxlint.config.mjs` unless `--config` names it. The script downloads the file once and keeps it in the temporary folder, so oxlint works offline after the first run:
+[`oxlintrc.json`](oxlintrc.json) holds the shared lint rules. oxlint cannot `extends` a URL, so a project loads it from an `oxlint.config.ts` at its root, which caches it and works offline after the first run:
 
 ```ts
 import {createHash} from 'node:crypto';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 
 const url = 'https://raw.githubusercontent.com/Jahia/jahia-dev/<tag>/oxlintrc.json';
-const dir = join(tmpdir(), 'jahia-dev');
-const cache = join(dir, `${createHash('sha256').update(url).digest('hex')}.json`);
+const sha256 = '<sha256>';
+const cache = new URL(`node_modules/.cache/jahia-dev/${sha256}.json`, import.meta.url);
+const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
 async function load() {
-  try {
-    return JSON.parse(await readFile(cache, 'utf8'));
-  } catch {}
+  const cached = await readFile(cache, 'utf8').catch(() => '');
+  if (digest(cached) === sha256) return JSON.parse(cached);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   const text = await response.text();
-  await mkdir(dir, {recursive: true});
+  if (digest(text) !== sha256) throw new Error(`${url}: sha256 is ${digest(text)}`);
+  await mkdir(new URL('.', cache), {recursive: true});
   await writeFile(cache, text);
   return JSON.parse(text);
 }
 
+const shared = await load();
+
 export default {
-  extends: [await load()],
+  extends: [shared],
+  env: shared.env,
+  globals: shared.globals,
   rules: {},
 };
 ```
 
-A project adds its own rules, plugins and globals next to `extends`.
+- `<sha256>` is the sha256 of the shared file at that tag. On a mismatch, the script prints the real one.
+- oxlint ignores the `env` and `globals` of an extended file, so the script copies them. A project adds its own as in `globals: {...shared.globals, myGlobal: 'readonly'}`.
+- A project that runs `tsc` adds `oxlint.config.ts` to `exclude` in its `tsconfig.json`.
 
 ---
 
